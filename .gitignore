@@ -16,3 +16,7 @@ build/
 npm-debug.log*
 .vscode/
 .idea/
+
+# Tesseract local cache files
+*.traineddata
+
