@@ -55,7 +55,7 @@ export function useOCR() {
   const detectText = useCallback(
     async (imageData) => {
       if (!imageData?.previewUrl || isProcessingRef.current) {
-        return;
+        return { success: false, regionCount: 0 };
       }
 
       const currentJobId = ++jobCounterRef.current;
@@ -93,7 +93,7 @@ export function useOCR() {
 
         // Ignore stale results if user changed or cleared image mid-job
         if (jobCounterRef.current !== currentJobId) {
-          return;
+          return { success: false, regionCount: 0 };
         }
 
         const extracted = extractOcrRegions(
@@ -118,9 +118,10 @@ export function useOCR() {
           );
           setSelectedRegionId(extracted[0].id);
         }
+        return { success: true, regionCount: extracted.length };
       } catch (err) {
         if (jobCounterRef.current !== currentJobId) {
-          return;
+          return { success: false, regionCount: 0 };
         }
         setStatus('error');
         setProgress(0);
@@ -128,6 +129,7 @@ export function useOCR() {
         setError(
           err?.message || 'Unable to process image text. Please try again.'
         );
+        return { success: false, regionCount: 0 };
       } finally {
         if (jobCounterRef.current === currentJobId) {
           isProcessingRef.current = false;
@@ -169,6 +171,22 @@ export function useOCR() {
     });
   }, []);
 
+  const hydrateRegions = useCallback((savedRegions = []) => {
+    jobCounterRef.current += 1;
+    isProcessingRef.current = false;
+    const list = Array.isArray(savedRegions) ? savedRegions : [];
+    setRegions(list);
+    setError(null);
+    setProgress(list.length > 0 ? 100 : 0);
+    setStatus(list.length > 0 ? 'success' : 'idle');
+    setStatusMessage(
+      list.length > 0
+        ? `Restored ${list.length} text ${list.length === 1 ? 'region' : 'regions'}.`
+        : ''
+    );
+    setSelectedRegionId(list.length > 0 ? list[0].id : null);
+  }, []);
+
   const selectedRegion =
     regions.find((region) => region.id === selectedRegionId) || null;
 
@@ -188,6 +206,7 @@ export function useOCR() {
     updateRegionText,
     deleteRegion,
     resetOcr,
+    hydrateRegions,
     setLanguage,
     setPreprocessEnabled,
   };

@@ -9,6 +9,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/editor" element={<EditorPage />} />
+        <Route path="/editor/:projectId" element={<EditorPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

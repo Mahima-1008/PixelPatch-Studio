@@ -70,6 +70,24 @@ export function useImageUpload() {
     setError(null);
   }, []);
 
+  const setExternalImage = useCallback(
+    ({ name, previewUrl, width, height }) => {
+      revokeCurrentUrl();
+      setError(null);
+      setImageData({
+        file: null,
+        name: name || 'Project Image',
+        size: 0,
+        type: 'image/png',
+        previewUrl,
+        width,
+        height,
+        uploadedAt: new Date().toISOString(),
+      });
+    },
+    [revokeCurrentUrl]
+  );
+
   return {
     imageData,
     error,
@@ -78,5 +96,6 @@ export function useImageUpload() {
     handleFile,
     clearImage,
     clearError,
+    setExternalImage,
   };
 }

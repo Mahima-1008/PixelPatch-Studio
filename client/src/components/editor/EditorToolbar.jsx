@@ -8,16 +8,26 @@ import {
   RotateCcw,
   Download,
   Columns2,
+  Save,
+  Check,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo.jsx';
 
 export function EditorToolbar({
   hasImage,
+  projectId,
+  projectName,
+  saveStatus,
+  saveError,
   zoom,
   canUndo,
   canRedo,
   compareMode,
   isExporting,
+  onProjectNameChange,
+  onManualSave,
   onUndo,
   onRedo,
   onZoomIn,
@@ -27,24 +37,57 @@ export function EditorToolbar({
   onExport,
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 sm:px-4">
-      {/* Left: Back & Brand */}
-      <div className="flex items-center gap-2 sm:gap-3">
+    <header className="shrink-0 border-b border-neutral-200 bg-white">
+      <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4">
+      {/* Left: Back, Brand & Project Name */}
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
           title="Back to Dashboard"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Dashboard</span>
         </Link>
         <div className="hidden h-5 w-px bg-neutral-200 sm:block" />
-        <div className="hidden sm:block">
+        <div className="hidden shrink-0 sm:block">
           <BrandLogo compact />
         </div>
-        <span className="hidden text-xs font-medium text-neutral-700 md:inline">
-          Editor Workspace
-        </span>
+        <input
+          type="text"
+          value={projectName}
+          onChange={(e) => onProjectNameChange(e.target.value)}
+          disabled={!hasImage}
+          aria-label="Project name"
+          placeholder="Untitled Project"
+          className="hidden w-36 truncate rounded-md border border-transparent px-2 py-1 text-xs font-medium text-neutral-800 hover:border-neutral-200 focus:border-neutral-300 focus:bg-neutral-50 focus:outline-none disabled:opacity-50 md:block lg:w-44"
+        />
+
+        {projectId && (
+          <div className="hidden items-center gap-1 text-[11px] xl:flex">
+            {saveStatus === 'saving' && (
+              <span className="inline-flex items-center gap-1 text-neutral-500">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                <span>Saving...</span>
+              </span>
+            )}
+            {saveStatus === 'saved' && (
+              <span className="inline-flex items-center gap-1 text-emerald-600">
+                <Check className="h-3 w-3" />
+                <span>Saved</span>
+              </span>
+            )}
+            {saveStatus === 'error' && (
+              <span
+                className="inline-flex items-center gap-1 text-red-600"
+                title={saveError || 'Save failed'}
+              >
+                <AlertCircle className="h-3 w-3" />
+                <span>Save failed</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Center: History, Zoom & Compare */}
@@ -144,8 +187,21 @@ export function EditorToolbar({
         </div>
       </div>
 
-      {/* Right: Export */}
-      <div className="flex items-center gap-2">
+      {/* Right: Manual Save & Export */}
+      <div className="flex shrink-0 items-center gap-2">
+        {projectId && (
+          <button
+            type="button"
+            onClick={onManualSave}
+            disabled={!hasImage || saveStatus === 'saving'}
+            title="Save project now"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Save</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onExport}
@@ -157,6 +213,27 @@ export function EditorToolbar({
           <span>{isExporting ? 'Exporting...' : 'Export PNG'}</span>
         </button>
       </div>
+      </div>
+
+      {/* Mobile Compare Bar */}
+      {hasImage && (
+        <div className="flex items-center justify-center gap-1 border-t border-neutral-100 bg-neutral-50/70 px-3 py-1.5 sm:hidden">
+          {['edited', 'original', 'split'].map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => onCompareModeChange(mode)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
+                compareMode === mode
+                  ? 'bg-white text-neutral-900 shadow-2xs'
+                  : 'text-neutral-600'
+              }`}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+      )}
     </header>
   );
 }

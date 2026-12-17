@@ -1,34 +1,43 @@
 import { FolderKanban, ScanText, Download } from 'lucide-react';
 
-const STATS = [
-  {
-    id: 'projects',
-    label: 'Projects',
-    value: '0',
-    hint: 'Saved projects (Phase 2)',
-    icon: FolderKanban,
-  },
-  {
-    id: 'ocr-scans',
-    label: 'Text Regions Detected',
-    value: '0',
-    hint: 'OCR engine pending',
-    icon: ScanText,
-  },
-  {
-    id: 'exports',
-    label: 'Exports',
-    value: '0',
-    hint: 'PNG / JPG / WebP outputs',
-    icon: Download,
-  },
-];
+export function StatsOverview({ projects = [] }) {
+  const totalProjects = projects.length;
+  const totalRegions = projects.reduce(
+    (sum, p) => sum + (p.ocrRegionCount ?? p.ocrResults?.length ?? 0),
+    0
+  );
+  const totalExports = projects.filter(
+    (p) => p.status === 'exported' || Boolean(p.exportedImageUrl)
+  ).length;
 
-export function StatsOverview() {
+  const stats = [
+    {
+      id: 'projects',
+      label: 'Projects',
+      value: String(totalProjects),
+      hint: 'Saved in MongoDB',
+      icon: FolderKanban,
+    },
+    {
+      id: 'ocr-scans',
+      label: 'Text Regions Detected',
+      value: String(totalRegions),
+      hint: 'Across all projects',
+      icon: ScanText,
+    },
+    {
+      id: 'exports',
+      label: 'Exports',
+      value: String(totalExports),
+      hint: 'Full-resolution PNGs',
+      icon: Download,
+    },
+  ];
+
   return (
     <section aria-label="Usage statistics">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {STATS.map(({ id, label, value, hint, icon: Icon }) => (
+        {stats.map(({ id, label, value, hint, icon: Icon }) => (
           <div
             key={id}
             className="rounded-xl border border-neutral-200 bg-white p-5 shadow-2xs"

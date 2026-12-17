@@ -23,7 +23,37 @@ export function EditorCanvas({
   onAddCleanupStroke,
 }) {
   const displayCanvasRef = useRef(null);
+  const sourceImageDataRef = useRef({ image: null, data: null, width: 0, height: 0 });
   const [activeStroke, setActiveStroke] = useState(null);
+
+  // Cache original ImageData once per decoded image to avoid repeated getImageData readbacks
+  useEffect(() => {
+    if (!loadedImage) {
+      sourceImageDataRef.current = { image: null, data: null, width: 0, height: 0 };
+      return;
+    }
+    const w = loadedImage.naturalWidth || loadedImage.width;
+    const h = loadedImage.naturalHeight || loadedImage.height;
+    if (!w || !h) return;
+
+    try {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = w;
+      offscreen.height = h;
+      const ctx = offscreen.getContext('2d', { willReadFrequently: true });
+      if (ctx) {
+        ctx.drawImage(loadedImage, 0, 0, w, h);
+        sourceImageDataRef.current = {
+          image: loadedImage,
+          data: ctx.getImageData(0, 0, w, h),
+          width: w,
+          height: h,
+        };
+      }
+    } catch {
+      sourceImageDataRef.current = { image: loadedImage, data: null, width: w, height: h };
+    }
+  }, [loadedImage]);
 
   useEffect(() => {
     if (!loadedImage || !displayCanvasRef.current) return;
@@ -31,9 +61,15 @@ export function EditorCanvas({
       ? [...cleanupStrokes, activeStroke]
       : cleanupStrokes;
 
+    const cachedData =
+      sourceImageDataRef.current.image === loadedImage
+        ? sourceImageDataRef.current.data
+        : null;
+
     renderCompositeCanvas({
       targetCanvas: displayCanvasRef.current,
       originalImage: loadedImage,
+      sourceImageData: cachedData,
       regions,
       regionEdits,
       cleanupStrokes: strokesToRender,
@@ -50,29 +86,17 @@ export function EditorCanvas({
   };
 
   const resolveBrushColor = (normX, normY) => {
-    if (!brushAutoSample || !loadedImage) return brushColor;
-    try {
-      const w = loadedImage.naturalWidth || loadedImage.width;
-      const h = loadedImage.naturalHeight || loadedImage.height;
-      const temp = document.createElement('canvas');
-      temp.width = w;
-      temp.height = h;
-      const ctx = temp.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return brushColor;
-      ctx.drawImage(loadedImage, 0, 0, w, h);
-      const data = ctx.getImageData(0, 0, w, h);
-      const c = sampleColorNearPoint(
-        data,
-        w,
-        h,
-        Math.round(normX * w),
-        Math.round(normY * h),
-        8
-      );
-      return `rgb(${c.r}, ${c.g}, ${c.b})`;
-    } catch {
-      return brushColor;
-    }
+    const cached = sourceImageDataRef.current;
+    if (!brushAutoSample || !cached?.data) return brushColor;
+    const c = sampleColorNearPoint(
+      cached.data,
+      cached.width,
+      cached.height,
+      Math.round(normX * cached.width),
+      Math.round(normY * cached.height),
+      8
+    );
+    return `rgb(${c.r}, ${c.g}, ${c.b})`;
   };
 
   const handleBrushDown = (event) => {

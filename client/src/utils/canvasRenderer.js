@@ -140,6 +140,7 @@ function drawCleanupStrokes(ctx, imgWidth, imgHeight, strokes = []) {
 export function renderCompositeCanvas({
   targetCanvas,
   originalImage,
+  sourceImageData = null,
   regions = [],
   regionEdits = {},
   cleanupStrokes = [],
@@ -166,7 +167,7 @@ export function renderCompositeCanvas({
   );
 
   if (hasAnyCleanup) {
-    const originalData = ctx.getImageData(0, 0, width, height);
+    const originalData = sourceImageData || ctx.getImageData(0, 0, width, height);
     for (const region of regions) {
       const cleanup = regionEdits[region.id]?.cleanup;
       if (cleanup && cleanup.mode !== 'none') {
@@ -191,33 +192,37 @@ export function renderCompositeCanvas({
 }
 
 /**
- * Export the full-resolution edited canvas to a downloadable PNG using canvas.toBlob.
+ * Convert a rendered canvas to a PNG Blob.
  */
-export function exportCanvasAsPng(canvas, filename = 'pixelpatch-edited.png') {
+export function canvasToPngBlob(canvas) {
   return new Promise((resolve, reject) => {
     if (!canvas || !canvas.width || !canvas.height) {
       reject(new Error('No valid canvas available to export.'));
       return;
     }
 
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          reject(new Error('Failed to encode PNG image from canvas.'));
-          return;
-        }
-
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        resolve({ width: canvas.width, height: canvas.height, size: blob.size });
-      },
-      'image/png'
-    );
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('Failed to encode PNG image from canvas.'));
+        return;
+      }
+      resolve(blob);
+    }, 'image/png');
   });
+}
+
+/**
+ * Trigger a browser download for a PNG Blob or canvas.
+ */
+export async function exportCanvasAsPng(canvas, filename = 'pixelpatch-edited.png') {
+  const blob = await canvasToPngBlob(canvas);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { width: canvas.width, height: canvas.height, size: blob.size, blob };
 }

@@ -67,6 +67,19 @@ export function useEditorHistory() {
     });
   }, []);
 
+  const hydrateState = useCallback((savedEditState) => {
+    setHistory({
+      past: [],
+      present: {
+        regionEdits: savedEditState?.regionEdits || {},
+        cleanupStrokes: Array.isArray(savedEditState?.cleanupStrokes)
+          ? savedEditState.cleanupStrokes
+          : [],
+      },
+      future: [],
+    });
+  }, []);
+
   return {
     present: history.present,
     canUndo: history.past.length > 0,
@@ -75,5 +88,6 @@ export function useEditorHistory() {
     undo,
     redo,
     resetHistory,
+    hydrateState,
   };
 }
