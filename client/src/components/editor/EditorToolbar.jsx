@@ -7,15 +7,24 @@ import {
   ZoomOut,
   RotateCcw,
   Download,
+  Columns2,
 } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo.jsx';
 
 export function EditorToolbar({
   hasImage,
   zoom,
+  canUndo,
+  canRedo,
+  compareMode,
+  isExporting,
+  onUndo,
+  onRedo,
   onZoomIn,
   onZoomOut,
   onResetView,
+  onCompareModeChange,
+  onExport,
 }) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 sm:px-4">
@@ -38,24 +47,26 @@ export function EditorToolbar({
         </span>
       </div>
 
-      {/* Center: History & Zoom Controls */}
+      {/* Center: History, Zoom & Compare */}
       <div className="flex items-center gap-1 sm:gap-2">
         <div className="flex items-center rounded-lg border border-neutral-200 bg-neutral-50 p-0.5">
           <button
             type="button"
-            disabled
-            title="Undo (Available in Phase 2)"
+            onClick={onUndo}
+            disabled={!canUndo}
+            title="Undo"
             aria-label="Undo"
-            className="rounded-md p-1.5 text-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-md p-1.5 text-neutral-700 transition-colors hover:bg-white hover:text-neutral-900 disabled:cursor-not-allowed disabled:text-neutral-400 disabled:opacity-50 disabled:hover:bg-transparent"
           >
             <Undo2 className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            disabled
-            title="Redo (Available in Phase 2)"
+            onClick={onRedo}
+            disabled={!canRedo}
+            title="Redo"
             aria-label="Redo"
-            className="rounded-md p-1.5 text-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-md p-1.5 text-neutral-700 transition-colors hover:bg-white hover:text-neutral-900 disabled:cursor-not-allowed disabled:text-neutral-400 disabled:opacity-50 disabled:hover:bg-transparent"
           >
             <Redo2 className="h-3.5 w-3.5" />
           </button>
@@ -97,18 +108,53 @@ export function EditorToolbar({
           <RotateCcw className="h-3.5 w-3.5" />
           <span className="hidden md:inline">Reset</span>
         </button>
+
+        {/* Compare Mode Switcher */}
+        <div
+          className="hidden items-center rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 sm:flex"
+          role="group"
+          aria-label="Compare original and edited image"
+        >
+          {[
+            { id: 'edited', label: 'Edited' },
+            { id: 'original', label: 'Original' },
+            { id: 'split', label: 'Split' },
+          ].map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              disabled={!hasImage}
+              onClick={() => onCompareModeChange(mode.id)}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                compareMode === mode.id
+                  ? 'bg-white text-neutral-900 shadow-2xs'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              {mode.id === 'split' ? (
+                <span className="inline-flex items-center gap-1">
+                  <Columns2 className="h-3 w-3" />
+                  <span>{mode.label}</span>
+                </span>
+              ) : (
+                mode.label
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Right: Export */}
       <div className="flex items-center gap-2">
         <button
           type="button"
-          disabled
-          title="Export image (Available in a later phase)"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white opacity-45 cursor-not-allowed"
+          onClick={onExport}
+          disabled={!hasImage || isExporting}
+          title="Export full-resolution PNG"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Download className="h-3.5 w-3.5" />
-          <span>Export</span>
+          <span>{isExporting ? 'Exporting...' : 'Export PNG'}</span>
         </button>
       </div>
     </header>

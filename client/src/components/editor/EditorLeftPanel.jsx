@@ -2,6 +2,7 @@ import { HelpCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ImageUploadCard } from './ImageUploadCard.jsx';
 import { OCRControls } from './OCRControls.jsx';
+import { DetectedTextList } from './DetectedTextList.jsx';
 import { StatusBadge } from '../common/StatusBadge.jsx';
 
 export function EditorLeftPanel({
@@ -16,6 +17,9 @@ export function EditorLeftPanel({
   onDetectText,
   onLanguageChange,
   onPreprocessChange,
+  onSelectRegion,
+  onUpdateRegionText,
+  onDeleteRegion,
 }) {
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-neutral-200 bg-white lg:w-72 lg:border-r lg:border-b-0">
@@ -63,6 +67,19 @@ export function EditorLeftPanel({
             onDetectText={onDetectText}
           />
         </section>
+
+        {/* Detected Text Regions */}
+        <div className="border-t border-neutral-200 pt-5">
+          <DetectedTextList
+            hasImage={Boolean(imageData)}
+            ocrStatus={ocrState.status}
+            regions={ocrState.regions}
+            selectedRegionId={ocrState.selectedRegionId}
+            onSelectRegion={onSelectRegion}
+            onUpdateRegionText={onUpdateRegionText}
+            onDeleteRegion={onDeleteRegion}
+          />
+        </div>
       </div>
 
       <div className="border-t border-neutral-200 px-4 py-3">
