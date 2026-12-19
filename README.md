@@ -26,14 +26,30 @@ PixelPatch Studio lets users upload images, detect text regions in the browser u
 
 ## 4. Architecture Overview
 
+### System & Frontend Architecture
+
 ```mermaid
 flowchart LR
-  User["User Browser"] --> ReactUI["React + Vite Client"]
-  ReactUI --> Tesseract["Tesseract.js Worker (Browser OCR)"]
-  ReactUI --> Canvas["3-Stage HTML Canvas Renderer"]
-  ReactUI -->|"Axios (REST + Multipart)"| ExpressAPI["Express.js API (:5050)"]
-  ExpressAPI --> Multer["Multer Disk Storage (/uploads)"]
-  ExpressAPI --> MongoDB["MongoDB (Project Collection)"]
+  User["User Browser"] --> Router["React Router (/, /editor/:id, /about)"]
+  Router --> Dash["DashboardPage (Stats & Project History)"]
+  Router --> Editor["EditorPage (Toolbar, Left/Right Panels, Canvas)"]
+  Editor --> Hooks["Hooks (useImageUpload, useOCR, useEditorHistory, useProjectAutosave)"]
+  Hooks --> Tesseract["Tesseract.js Worker (Browser OCR)"]
+  Hooks --> Canvas["3-Stage HTML Canvas Renderer"]
+  Hooks -->|"Axios (VITE_API_URL)"| ExpressAPI["Express.js API (:5050)"]
+```
+
+### Backend Architecture
+
+```mermaid
+flowchart TD
+  Req["Incoming HTTP Request"] --> Sec["Helmet + CORS + JSON Limit (5mb)"]
+  Sec --> Routes["Express Routes (/api/health, /api/uploads, /api/projects)"]
+  Routes --> Multer["Multer Upload Middleware (10 MB, MIME & Ext Check)"]
+  Routes --> Ctrl["Controllers (health, upload, project)"]
+  Ctrl --> Svc["projectService (ObjectId Validation & Asset Cleanup)"]
+  Svc --> DB["MongoDB via Mongoose (Project Model)"]
+  Multer --> Disk["Disk Storage (/uploads/originals, /uploads/exports)"]
 ```
 
 ## 5. Folder Structure
@@ -70,6 +86,17 @@ PixelPatch-Studio/
 
 ## 6. OCR Workflow
 
+```mermaid
+flowchart LR
+  U["Upload Image (JPG/PNG/WebP)"] --> Opt{"Contrast Enhance?"}
+  Opt -->|Yes| Pre["Offscreen Grayscale + Contrast Canvas"]
+  Opt -->|No| OrigUrl["Original Image URL"]
+  Pre --> Worker["Tesseract.js Worker (eng)"]
+  OrigUrl --> Worker
+  Worker --> Norm["Normalize Word BBoxes to [0..1]"]
+  Norm --> Overlay["SVG BoundingBoxOverlay + DetectedTextList"]
+```
+
 1. Upload an image (`JPG`, `JPEG`, `PNG`, `WebP` ≤ 10 MB); the original is stored on disk via `/api/uploads/original` and a `Project` document is created.
 2. Click **Detect Text** to initialize/reuse the browser-side Tesseract.js worker (`eng`).
 3. Optional grayscale + contrast preprocessing runs on an offscreen canvas without mutating the original image.
@@ -86,7 +113,26 @@ flowchart TD
 
 All edits are stored as structured JSON (`regionEdits`, `cleanupStrokes`) in `useEditorHistory` and re-rendered reproducibly from the untouched original image.
 
-## 8. Backend Architecture
+## 8. Backend & Project Persistence Workflow
+
+```mermaid
+sequenceDiagram
+  participant UI as React Editor
+  participant API as Express API
+  participant Disk as /uploads
+  participant DB as MongoDB
+
+  UI->>API: POST /api/uploads/original (image)
+  API->>Disk: Save UUID image in /originals
+  API-->>UI: { url }
+  UI->>API: POST /api/projects (metadata + originalImageUrl)
+  API->>DB: Insert Project
+  API-->>UI: { _id }
+  Note over UI,DB: Edits trigger 1.5s debounced PUT /api/projects/:id
+  UI->>API: POST /api/projects/:id/export (PNG blob)
+  API->>Disk: Save UUID PNG in /exports
+  API->>DB: Update exportedImageUrl & status="exported"
+```
 
 - `server/src/app.js`: Configures `helmet` (with `crossOriginResourcePolicy: 'cross-origin'`), `cors`, JSON body limits (`5mb`), static `/uploads` serving, and `/api` routes.
 - `server/src/middleware/uploadMiddleware.js`: Enforces 10 MB limit, MIME + extension allowlist, and UUID filenames in `uploads/originals` and `uploads/exports`.
@@ -162,7 +208,22 @@ cd client && npm test
 - **Single-User Prototype:** No user authentication or authorization is implemented.
 - **First-Time OCR:** Tesseract.js downloads `eng` language data from CDN on first run before browser caching.
 
-## 15. Future Improvements
+## 15. Live Demonstration Checklist
+
+1. **Open dashboard** at `http://localhost:5173`.
+2. **Create project** by clicking **New Project** (navigates to `/editor`).
+3. **Upload image** (JPG, JPEG, PNG, or WebP up to 10 MB) and verify the URL updates to `/editor/:projectId`.
+4. **Detect text** by clicking **Detect Text** in the left panel.
+5. **Select a detected region** on the canvas bounding-box overlay or in **Detected Text**.
+6. **Replace the text** in **Text Replacement** and enable background cleanup (`Solid Fill` or `Local Interpolation`).
+7. **Adjust typography** (font family, size, weight, color, alignment, spacing, rotation, or drag to reposition).
+8. **Preview the result** using **Edited**, **Original**, or **Split** comparison mode.
+9. **Export PNG** via **Export PNG** to download the full-resolution image and persist the export asset.
+10. **Save project** (or confirm the **Saved** autosave indicator).
+11. **Refresh browser** (`Cmd+R` / `F5`) and confirm the canvas and controls restore automatically.
+12. **Reopen project** from the **Dashboard** project history card to verify end-to-end persistence.
+
+## 16. Future Improvements
 
 - User authentication and per-user project isolation
 - Multi-language OCR selector with lazy language pack loading
